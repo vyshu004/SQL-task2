@@ -1,0 +1,71 @@
+
+
+-- Create Sales table
+CREATE TABLE Sales (
+    SaleID INT PRIMARY KEY AUTO_INCREMENT,
+    CustomerID INT,
+    SaleDate DATE,
+    Amount DECIMAL(10,2)
+);
+
+-- Insert sample sales data
+INSERT INTO Sales (CustomerID, SaleDate, Amount) VALUES
+(1, '2025-01-05', 250.00),
+(2, '2025-01-07', 300.00),
+(1, '2025-01-10', 150.00),
+(3, '2025-02-01', 500.00),
+(2, '2025-02-05', 200.00),
+(3, '2025-02-10', 700.00),
+(1, '2025-03-02', 400.00),
+(2, '2025-03-05', 350.00),
+(3, '2025-03-10', 600.00);
+
+-------------------------------------------------
+-- 1. WINDOW FUNCTION: Running Total by Customer
+-------------------------------------------------
+SELECT 
+    CustomerID,
+    SaleDate,
+    Amount,
+    SUM(Amount) OVER (PARTITION BY CustomerID ORDER BY SaleDate) AS RunningTotal
+FROM Sales
+ORDER BY CustomerID, SaleDate;
+
+-------------------------------------------------
+-- 2. WINDOW FUNCTION: Rank Customers by Total Sales
+-------------------------------------------------
+SELECT 
+    CustomerID,
+    SUM(Amount) AS TotalSales,
+    RANK() OVER (ORDER BY SUM(Amount) DESC) AS SalesRank
+FROM Sales
+GROUP BY CustomerID;
+
+-------------------------------------------------
+-- 3. SUBQUERY: Customers with Sales above Average
+-------------------------------------------------
+SELECT DISTINCT CustomerID
+FROM Sales
+WHERE CustomerID IN (
+    SELECT CustomerID
+    FROM Sales
+    GROUP BY CustomerID
+    HAVING SUM(Amount) > (SELECT AVG(Amount) FROM Sales)
+);
+
+-------------------------------------------------
+-- 4. CTE: Monthly Sales Trend
+-------------------------------------------------
+WITH MonthlySales AS (
+    SELECT 
+        DATE_FORMAT(SaleDate, '%Y-%m') AS Month,
+        SUM(Amount) AS TotalSales
+    FROM Sales
+    GROUP BY DATE_FORMAT(SaleDate, '%Y-%m')
+)
+SELECT 
+    Month,
+    TotalSales,
+    LAG(TotalSales, 1) OVER (ORDER BY Month) AS PrevMonthSales,
+    (TotalSales - LAG(TotalSales, 1) OVER (ORDER BY Month)) AS Growth
+FROM MonthlySales;
